@@ -13,7 +13,13 @@ jobs:
         arch: [Win32, x64]
 
     steps:
-      - uses: actions/checkout@v5
+      - name: Download project
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Download Steinberg SDK
+        run: git clone --recursive https://github.com/steinbergmedia/vst3sdk.git external/vst3sdk
 
       - name: Configure
         run: cmake -S . -B build-${{ matrix.arch }} -A ${{ matrix.arch }}
@@ -25,4 +31,4 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: C5-Bridge-${{ matrix.arch }}
-          path: build-${{ matrix.arch }}/Release/
+          path: build-${{ matrix.arch }}/
