@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.25.0)
 set(SDK_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/../../external/vst3sdk")
 project(smtg-vst3-again
-    VERSION 1.0.0
+    VERSION 1.0.0.0
     DESCRIPTION "Steinberg VST 3 AGain example"
 )
 
