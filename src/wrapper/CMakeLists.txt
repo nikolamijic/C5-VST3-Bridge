@@ -42,9 +42,9 @@ smtg_add_vst3plugin(${target} ${again_sources})
 smtg_target_configure_version_file(${target})
 
 #smtg_add_vst3plugin(${target} PACKAGE_NAME "A Gain" SOURCES_LIST ${again_sources})
-set_target_properties(${target} 
+set_target_properties(${target}
     PROPERTIES
-        ${SDK_IDE_PLUGIN_EXAMPLES_FOLDER}
+        FOLDER "C5Bridge"
 )
 
 target_compile_features(${target}
@@ -156,7 +156,8 @@ smtg_add_vst3plugin(${targetsimple} ${again_simple_sources})
 smtg_target_configure_version_file(${targetsimple})
 set_target_properties(${targetsimple}
     PROPERTIES
-        ${SDK_IDE_PLUGIN_EXAMPLES_FOLDER})
+        FOLDER "C5Bridge"
+)
 target_link_libraries(${targetsimple}
     PUBLIC
         sdk
