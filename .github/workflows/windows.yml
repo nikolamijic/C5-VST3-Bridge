@@ -26,7 +26,11 @@ jobs:
 
       - name: Compile
         run: cmake --build build-${{ matrix.arch }} --config Release
-
+      - name: Check plugin files
+        shell: pwsh
+        run: |
+          Get-ChildItem "build-${{ matrix.arch }}/VST3/Release" -Recurse -Force |
+          Select-Object FullName
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
