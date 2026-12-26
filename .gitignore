@@ -1,0 +1,5 @@
+build/
+build-*/
+external/
+CMakeFiles/
+CMakeCache.txt
