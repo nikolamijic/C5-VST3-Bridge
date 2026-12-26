@@ -1,0 +1,3 @@
+/workspaces/C5-VST3-Bridge/build/CMakeFiles/BridgeHost.dir
+/workspaces/C5-VST3-Bridge/build/CMakeFiles/edit_cache.dir
+/workspaces/C5-VST3-Bridge/build/CMakeFiles/rebuild_cache.dir

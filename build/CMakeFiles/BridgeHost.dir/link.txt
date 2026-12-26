@@ -1,0 +1,1 @@
+/usr/bin/c++ CMakeFiles/BridgeHost.dir/src/host/BridgeHost.cpp.o -o BridgeHost 
