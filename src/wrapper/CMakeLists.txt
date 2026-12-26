@@ -2,7 +2,7 @@
 cmake_minimum_required(VERSION 3.25.0)
 
 project(smtg-vst3-again
-    VERSION ${vstsdk_VERSION}.0
+    VERSION 1.0.0
     DESCRIPTION "Steinberg VST 3 AGain example"
 )
 
