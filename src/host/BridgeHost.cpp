@@ -4,6 +4,8 @@
 #include "../common/BridgeProtocol.h"
 #include "public.sdk/source/vst/hosting/module.h"
 #include "public.sdk/source/vst/hosting/plugprovider.h"
+#include "public.sdk/source/vst/hosting/hostclasses.h"
+#include "pluginterfaces/vst/ivstaudioprocessor.h"
 
 int main(int argc, char* argv[])
 {
@@ -24,14 +26,34 @@ int main(int argc, char* argv[])
         return 1;
     }
 
-    auto classes = module->getFactory().classInfos();
+    Steinberg::Vst::HostApplication hostApp;
+    Steinberg::Vst::PluginContextFactory::instance()
+        .setPluginContext(&hostApp);
 
-    for (const auto& info : classes)
+    auto factory = module->getFactory();
+
+    for (const auto& info : factory.classInfos())
     {
-std::cout << "Plugin: " << info.name()
-          << " | Category: " << info.category() << '\n';
+        if (info.category() != kVstAudioEffectClass)
+            continue;
+
+        std::cout << "Found effect: " << info.name() << '\n';
+
+        Steinberg::Vst::PlugProvider provider(
+            factory, info, true);
+
+        if (!provider.initialize())
+        {
+            std::cerr << "Plugin initialization failed.\n";
+            return 1;
+        }
+
+        std::cout << "Plugin initialized successfully!\n";
+        std::cout << "VST3 component created.\n";
+
+        return 0;
     }
 
-    std::cout << "Module loaded successfully.\n";
-    return 0;
+    std::cerr << "No audio effect class found.\n";
+    return 1;
 }
