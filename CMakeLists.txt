@@ -11,3 +11,4 @@ add_subdirectory(external/vst3sdk)
 smtg_enable_vst3_sdk()
 
 add_subdirectory(src/wrapper)
+add_subdirectory(src/host)
