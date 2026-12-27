@@ -64,115 +64,134 @@ tresult PLUGIN_API AGain::process(ProcessData& data)
     if (data.numInputs == 0 || data.numOutputs == 0)
         return kResultOk;
 
-    if (!gSharedConnected)
-        gSharedConnected = gSharedAudio.Open();
+    int32 frames = data.numSamples;
+
+    if (frames <= 0)
+        return kResultOk;
 
     int32 channels = std::min<int32>(
         data.inputs[0].numChannels,
         data.outputs[0].numChannels
     );
 
-    int32 frames = data.numSamples;
-
-    if (frames <= 0 || frames > static_cast<int32>(C5Bridge::MAX_FRAMES))
+    if (channels <= 0 ||
+        channels > static_cast<int32>(C5Bridge::MAX_CHANNELS))
         return kResultFalse;
 
     if (!gSharedConnected)
+        gSharedConnected = gSharedAudio.Open();
+
+    auto passthrough = [&](int32 start, int32 count)
     {
         for (int32 ch = 0; ch < channels; ++ch)
         {
             if (data.symbolicSampleSize == kSample32)
-                std::memcpy(data.outputs[0].channelBuffers32[ch],
-                            data.inputs[0].channelBuffers32[ch],
-                            frames * sizeof(float));
+            {
+                std::memcpy(
+                    data.outputs[0].channelBuffers32[ch] + start,
+                    data.inputs[0].channelBuffers32[ch] + start,
+                    count * sizeof(float)
+                );
+            }
             else
-                std::memcpy(data.outputs[0].channelBuffers64[ch],
-                            data.inputs[0].channelBuffers64[ch],
-                            frames * sizeof(double));
+            {
+                std::memcpy(
+                    data.outputs[0].channelBuffers64[ch] + start,
+                    data.inputs[0].channelBuffers64[ch] + start,
+                    count * sizeof(double)
+                );
+            }
         }
+    };
 
+    if (!gSharedConnected)
+    {
+        passthrough(0, frames);
         return kResultOk;
     }
 
     auto* buffer = gSharedAudio.Get();
 
     if (!buffer)
-        return kResultFalse;
-
-    if (channels > static_cast<int32>(C5Bridge::MAX_CHANNELS))
-        return kResultFalse;
-
-    buffer->header.version = C5Bridge::PROTOCOL_VERSION;
-    buffer->header.message =
-        static_cast<uint32_t>(C5Bridge::MessageType::ProcessAudio);
-    buffer->header.frameCount = static_cast<uint32_t>(frames);
-    buffer->header.inputChannels = static_cast<uint32_t>(channels);
-    buffer->header.outputChannels = static_cast<uint32_t>(channels);
-    buffer->header.sampleRate =
-        static_cast<uint32_t>(processSetup.sampleRate);
-
-    if (data.symbolicSampleSize == kSample32)
     {
-        for (int32 ch = 0; ch < channels; ++ch)
-        {
-            std::memcpy(
-                buffer->input[ch],
-                data.inputs[0].channelBuffers32[ch],
-                frames * sizeof(float)
-            );
-        }
-    }
-    else
-    {
-        for (int32 ch = 0; ch < channels; ++ch)
-        {
-            double* input = data.inputs[0].channelBuffers64[ch];
-
-            for (int32 i = 0; i < frames; ++i)
-                buffer->input[ch][i] = static_cast<float>(input[i]);
-        }
-    }
-
-    if (!gSharedAudio.SendRequest())
-        return kResultFalse;
-
-    if (!gSharedAudio.WaitForResponse(1000))
-    {
-        for (int32 ch = 0; ch < channels; ++ch)
-        {
-            if (data.symbolicSampleSize == kSample32)
-                std::memcpy(data.outputs[0].channelBuffers32[ch],
-                            data.inputs[0].channelBuffers32[ch],
-                            frames * sizeof(float));
-            else
-                std::memcpy(data.outputs[0].channelBuffers64[ch],
-                            data.inputs[0].channelBuffers64[ch],
-                            frames * sizeof(double));
-        }
-
+        passthrough(0, frames);
         return kResultOk;
     }
 
-    if (data.symbolicSampleSize == kSample32)
-    {
-        for (int32 ch = 0; ch < channels; ++ch)
-        {
-            std::memcpy(
-                data.outputs[0].channelBuffers32[ch],
-                buffer->output[ch],
-                frames * sizeof(float)
-            );
-        }
-    }
-    else
-    {
-        for (int32 ch = 0; ch < channels; ++ch)
-        {
-            double* output = data.outputs[0].channelBuffers64[ch];
+    int32 processed = 0;
 
-            for (int32 i = 0; i < frames; ++i)
-                output[i] = static_cast<double>(buffer->output[ch][i]);
+    while (processed < frames)
+    {
+        int32 chunk = std::min<int32>(
+            frames - processed,
+            static_cast<int32>(C5Bridge::MAX_FRAMES)
+        );
+
+        buffer->header.version = C5Bridge::PROTOCOL_VERSION;
+        buffer->header.message =
+            static_cast<uint32_t>(C5Bridge::MessageType::ProcessAudio);
+        buffer->header.frameCount = static_cast<uint32_t>(chunk);
+        buffer->header.inputChannels = static_cast<uint32_t>(channels);
+        buffer->header.outputChannels = static_cast<uint32_t>(channels);
+        buffer->header.sampleRate =
+            static_cast<uint32_t>(processSetup.sampleRate);
+
+        if (data.symbolicSampleSize == kSample32)
+        {
+            for (int32 ch = 0; ch < channels; ++ch)
+            {
+                std::memcpy(
+                    buffer->input[ch],
+                    data.inputs[0].channelBuffers32[ch] + processed,
+                    chunk * sizeof(float)
+                );
+            }
         }
+        else
+        {
+            for (int32 ch = 0; ch < channels; ++ch)
+            {
+                double* input =
+                    data.inputs[0].channelBuffers64[ch] + processed;
+
+                for (int32 i = 0; i < chunk; ++i)
+                    buffer->input[ch][i] =
+                        static_cast<float>(input[i]);
+            }
+        }
+
+        if (!gSharedAudio.SendRequest() ||
+            !gSharedAudio.WaitForResponse(1000))
+        {
+            passthrough(processed, frames - processed);
+            return kResultOk;
+        }
+
+        if (data.symbolicSampleSize == kSample32)
+        {
+            for (int32 ch = 0; ch < channels; ++ch)
+            {
+                std::memcpy(
+                    data.outputs[0].channelBuffers32[ch] + processed,
+                    buffer->output[ch],
+                    chunk * sizeof(float)
+                );
+            }
+        }
+        else
+        {
+            for (int32 ch = 0; ch < channels; ++ch)
+            {
+                double* output =
+                    data.outputs[0].channelBuffers64[ch] + processed;
+
+                for (int32 i = 0; i < chunk; ++i)
+                    output[i] =
+                        static_cast<double>(buffer->output[ch][i]);
+            }
+        }
+
+        processed += chunk;
     }
 
     data.outputs[0].silenceFlags = 0;
