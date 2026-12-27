@@ -1,4 +1,3 @@
-
 #include "again.h"
 #include "againcids.h"
 #include "againparamids.h"
@@ -61,7 +60,7 @@ tresult PLUGIN_API AGain::setActive(TBool state)
 
 tresult PLUGIN_API AGain::process(ProcessData& data)
 {
-    // Always consume parameter changes, even when there are no audio buffers.
+    // Consume parameter changes.
     if (data.inputParameterChanges)
     {
         int32 parameterCount =
@@ -77,13 +76,16 @@ tresult PLUGIN_API AGain::process(ProcessData& data)
 
             int32 pointCount = queue->getPointCount();
 
+            if (pointCount <= 0)
+                continue;
+
             for (int32 p = 0; p < pointCount; ++p)
             {
                 int32 sampleOffset = 0;
                 ParamValue value = 0.0;
 
                 if (queue->getPoint(
-                    p, sampleOffset, value) != kResultOk)
+                    p, sampleOffset, value) != kResultTrue)
                     continue;
 
                 switch (queue->getParameterId())
