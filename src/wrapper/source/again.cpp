@@ -61,6 +61,48 @@ tresult PLUGIN_API AGain::setActive(TBool state)
 
 tresult PLUGIN_API AGain::process(ProcessData& data)
 {
+    // Always consume parameter changes, even when there are no audio buffers.
+    if (data.inputParameterChanges)
+    {
+        int32 parameterCount =
+            data.inputParameterChanges->getParameterCount();
+
+        for (int32 i = 0; i < parameterCount; ++i)
+        {
+            IParamValueQueue* queue =
+                data.inputParameterChanges->getParameterData(i);
+
+            if (!queue)
+                continue;
+
+            int32 pointCount = queue->getPointCount();
+
+            for (int32 p = 0; p < pointCount; ++p)
+            {
+                int32 sampleOffset = 0;
+                ParamValue value = 0.0;
+
+                if (queue->getPoint(
+                    p, sampleOffset, value) != kResultOk)
+                    continue;
+
+                switch (queue->getParameterId())
+                {
+                    case kGainId:
+                        fGain = static_cast<float>(value);
+                        break;
+
+                    case kBypassId:
+                        bBypass = value >= 0.5;
+                        break;
+
+                    default:
+                        break;
+                }
+            }
+        }
+    }
+
     if (data.numInputs == 0 || data.numOutputs == 0)
         return kResultOk;
 
@@ -77,9 +119,6 @@ tresult PLUGIN_API AGain::process(ProcessData& data)
     if (channels <= 0 ||
         channels > static_cast<int32>(C5Bridge::MAX_CHANNELS))
         return kResultFalse;
-
-    if (!gSharedConnected)
-        gSharedConnected = gSharedAudio.Open();
 
     auto passthrough = [&](int32 start, int32 count)
     {
@@ -103,6 +142,15 @@ tresult PLUGIN_API AGain::process(ProcessData& data)
             }
         }
     };
+
+    if (bBypass)
+    {
+        passthrough(0, frames);
+        return kResultOk;
+    }
+
+    if (!gSharedConnected)
+        gSharedConnected = gSharedAudio.Open();
 
     if (!gSharedConnected)
     {
@@ -129,10 +177,19 @@ tresult PLUGIN_API AGain::process(ProcessData& data)
 
         buffer->header.version = C5Bridge::PROTOCOL_VERSION;
         buffer->header.message =
-            static_cast<uint32_t>(C5Bridge::MessageType::ProcessAudio);
-        buffer->header.frameCount = static_cast<uint32_t>(chunk);
-        buffer->header.inputChannels = static_cast<uint32_t>(channels);
-        buffer->header.outputChannels = static_cast<uint32_t>(channels);
+            static_cast<uint32_t>(
+                C5Bridge::MessageType::ProcessAudio
+            );
+
+        buffer->header.frameCount =
+            static_cast<uint32_t>(chunk);
+
+        buffer->header.inputChannels =
+            static_cast<uint32_t>(channels);
+
+        buffer->header.outputChannels =
+            static_cast<uint32_t>(channels);
+
         buffer->header.sampleRate =
             static_cast<uint32_t>(processSetup.sampleRate);
 
@@ -155,8 +212,10 @@ tresult PLUGIN_API AGain::process(ProcessData& data)
                     data.inputs[0].channelBuffers64[ch] + processed;
 
                 for (int32 i = 0; i < chunk; ++i)
+                {
                     buffer->input[ch][i] =
                         static_cast<float>(input[i]);
+                }
             }
         }
 
@@ -186,8 +245,10 @@ tresult PLUGIN_API AGain::process(ProcessData& data)
                     data.outputs[0].channelBuffers64[ch] + processed;
 
                 for (int32 i = 0; i < chunk; ++i)
+                {
                     output[i] =
                         static_cast<double>(buffer->output[ch][i]);
+                }
             }
         }
 
@@ -255,8 +316,11 @@ tresult PLUGIN_API AGain::setBusArrangements(
     if (numIns != 1 || numOuts != 1)
         return kResultFalse;
 
-    int32 inChannels = SpeakerArr::getChannelCount(inputs[0]);
-    int32 outChannels = SpeakerArr::getChannelCount(outputs[0]);
+    int32 inChannels =
+        SpeakerArr::getChannelCount(inputs[0]);
+
+    int32 outChannels =
+        SpeakerArr::getChannelCount(outputs[0]);
 
     if (inChannels != outChannels ||
         inChannels < 1 ||
