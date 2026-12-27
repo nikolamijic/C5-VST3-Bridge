@@ -28,7 +28,8 @@ int main(int argc, char* argv[])
 
     for (const auto& info : classes)
     {
-        std::cout << "Plugin: " << info.name() << '\n';
+std::cout << "Plugin: " << info.name()
+          << " | Category: " << info.category() << '\n';
     }
 
     std::cout << "Module loaded successfully.\n";
